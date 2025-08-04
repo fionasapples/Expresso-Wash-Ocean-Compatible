@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Discord Wash Bot{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h1 class="mb-4">
+            <i class="bi bi-house"></i> Dashboard
+            <small>Welcome, {{ current_user }}! 🍵</small>
+        </h1>
+    </div>
+</div>
+
+<!-- Credit Card Payment Reminders -->
+
+{% include 'components/reminder_bulletins.html' %}
+
+
+<!-- Stats Cards -->
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card bg-primary text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h5 class="card-title">My Clients</h5>
+                        <h2 class="mb-0">{{ user_client_count }}</h2>
+                        <small>Currently assigned to you</small>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="bi bi-person-check" style="font-size: 2rem;"></i>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <a href="{{ url_for('dashboard.my_clients') }}" class="btn btn-light btn-sm">
+                        View My Clients <i class="bi bi-arrow-right"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card bg-success text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h5 class="card-title">Available Clients</h5>
+                        <h2 class="mb-0">{{ available_client_count }}</h2>
+                        <small>Ready to be claimed</small>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="bi bi-list-ul" style="font-size: 2rem;"></i>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <a href="{{ url_for('dashboard.available_clients') }}" class="btn btn-light btn-sm">
+                        View Available <i class="bi bi-arrow-right"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-lightning"></i> Quick Actions</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <a href="{{ url_for('dashboard.available_clients') }}" class="btn btn-outline-primary w-100 py-3">
+                            <i class="bi bi-plus-circle d-block mb-2" style="font-size: 1.5rem;"></i>
+                            Claim New Clients
+                        </a>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <a href="{{ url_for('dashboard.my_clients') }}" class="btn btn-outline-success w-100 py-3">
+                            <i class="bi bi-check-circle d-block mb-2" style="font-size: 1.5rem;"></i>
+                            Complete Clients
+                        </a>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <a href="{{ url_for('dashboard.wash_lists') }}" class="btn btn-outline-info w-100 py-3">
+                            <i class="bi bi-list-stars d-block mb-2" style="font-size: 1.5rem;"></i>
+                            Create Wash List
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+<!-- Empty State -->
+{% if not user_clients and not available_clients %}
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body text-center py-5">
+                <i class="bi bi-inbox text-muted" style="font-size: 4rem;"></i>
+                <h4 class="mt-3 text-muted">No Clients Available</h4>
+                <p class="text-muted">There are currently no clients in the system. Create a wash list to get started!</p>
+                <a href="{{ url_for('dashboard.wash_lists') }}" class="btn btn-primary">
+                    <i class="bi bi-plus-circle"></i> Create Wash List
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<!-- Modular JavaScript Architecture -->
+<script src="{{ url_for('static', filename='js/modules/logging.js') }}?v={{ range(1000, 9999) | random }}"></script>
+<script src="{{ url_for('static', filename='js/modules/client-manager-core.js') }}?v={{ range(1000, 9999) | random }}"></script>
+<script src="{{ url_for('static', filename='js/modules/client-splashtop.js') }}?v={{ range(1000, 9999) | random }}"></script>
+<script src="{{ url_for('static', filename='js/modules/client-ui-updates.js') }}?v={{ range(1000, 9999) | random }}"></script>
+<script src="{{ url_for('static', filename='js/modules/client-event-handlers.js') }}?v={{ range(1000, 9999) | random }}"></script>
+<script src="{{ url_for('static', filename='js/modules/client-data-refresh.js') }}?v={{ range(1000, 9999) | random }}"></script>
+<script src="{{ url_for('static', filename='js/clients-unified.js') }}?v={{ range(1000, 9999) | random }}"></script>
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block title %}My Clients - Discord Wash Bot{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1><i class="bi bi-person-check"></i> My Clients</h1>
+            <div class="d-flex align-items-center gap-3">
+                <button class="btn btn-success" id="timeTrackingBtn" data-bs-toggle="modal" data-bs-target="#timeTrackingModal">
+                    <i class="bi bi-clock-history"></i> Time Tracking
+                </button>
+                <div class="text-muted">
+                    <strong>{{ total_count }}</strong> clients assigned to you
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Client Cards Component -->
+{% include 'dashboard/partials/client-cards.html' %}
+
+<!-- Reassign Modal Component -->
+{% include 'dashboard/partials/reassign-modal.html' %}
+
+<!-- Time Tracking Modal Component -->
+{% include 'dashboard/partials/time-tracking-modal.html' %}
+{% endblock %}
+
+{% block extra_js %}
+<!-- Modular JavaScript Architecture -->
+<script src="{{ url_for('static', filename='js/modules/logging.js') }}?v={{ range(1000, 9999) | random }}"></script>
+<script src="{{ url_for('static', filename='js/modules/client-manager-core.js') }}?v={{ range(1000, 9999) | random }}"></script>
+<script src="{{ url_for('static', filename='js/modules/client-splashtop.js') }}?v={{ range(1000, 9999) | random }}"></script>
+<script src="{{ url_for('static', filename='js/modules/client-ui-updates.js') }}?v={{ range(1000, 9999) | random }}"></script>
+<script src="{{ url_for('static', filename='js/modules/client-event-handlers.js') }}?v={{ range(1000, 9999) | random }}"></script>
+<script src="{{ url_for('static', filename='js/modules/client-data-refresh.js') }}?v={{ range(1000, 9999) | random }}"></script>
+<script src="{{ url_for('static', filename='js/clients-unified.js') }}?v={{ range(1000, 9999) | random }}"></script>
+
+<!-- Modular JavaScript Components -->
+<script src="{{ url_for('static', filename='js/client-actions.js') }}?v={{ range(1000, 9999) | random }}"></script>
+<script src="{{ url_for('static', filename='js/splashtop.js') }}?v={{ range(1000, 9999) | random }}"></script>
+<script src="{{ url_for('static', filename='js/time-tracking.js') }}?v={{ range(1000, 9999) | random }}"></script>
+{% endblock %}

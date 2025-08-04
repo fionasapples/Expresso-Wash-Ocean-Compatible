@@ -1,0 +1,453 @@
+{% extends "base.html" %}
+
+{% block title %}Time Tracking{% endblock %}
+
+{% block scripts %}
+<!-- XSS Security Utilities -->
+<script src="{{ url_for('static', filename='js/security-utils.js') }}"></script>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="card bg-dark border-secondary">
+                <div class="card-header bg-success text-white">
+                    <h4 class="mb-0">
+                        <i class="bi bi-clock-history"></i> Time Tracking Dashboard
+                    </h4>
+                    <small class="text-light">Integrated with Time Toad Discord Bot</small>
+                </div>
+                <div class="card-body">
+                    
+                    <!-- Statistics Cards -->
+                    <div class="row mb-4">
+                        <div class="col-md-3 mb-3">
+                            <div class="card bg-primary text-white">
+                                <div class="card-body text-center">
+                                    <i class="bi bi-people-fill display-4"></i>
+                                    <h3 id="totalEmployees" class="mt-2">-</h3>
+                                    <p class="mb-0">Total Employees</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <div class="card bg-success text-white">
+                                <div class="card-body text-center">
+                                    <i class="bi bi-clock-fill display-4"></i>
+                                    <h3 id="clockedInCount" class="mt-2">-</h3>
+                                    <p class="mb-0">Currently Clocked In</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <div class="card bg-info text-white">
+                                <div class="card-body text-center">
+                                    <i class="bi bi-calendar-week display-4"></i>
+                                    <h3 id="payPeriodHours" class="mt-2">-</h3>
+                                    <p class="mb-0">Pay Period Hours</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <div class="card bg-warning text-dark">
+                                <div class="card-body text-center">
+                                    <i class="bi bi-graph-up display-4"></i>
+                                    <h3 id="totalHours" class="mt-2">-</h3>
+                                    <p class="mb-0">Total All-Time Hours</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Quick Actions -->
+                    <div class="row mb-4">
+                        <div class="col-12">
+                            <div class="card bg-secondary">
+                                <div class="card-header">
+                                    <h5 class="mb-0"><i class="bi bi-lightning-fill"></i> Quick Actions</h5>
+                                </div>
+                                <div class="card-body">
+                                    <div class="row">
+                                        <div class="col-md-6 mb-3">
+                                            <div class="input-group">
+                                                <select class="form-select bg-dark border-secondary text-light" id="quickActionEmployee">
+                                                    <option value="">Select Employee...</option>
+                                                </select>
+                                                <button class="btn btn-success" id="quickClockInBtn" disabled>
+                                                    <i class="bi bi-play-fill"></i> Clock In
+                                                </button>
+                                                <button class="btn btn-danger" id="quickClockOutBtn" disabled>
+                                                    <i class="bi bi-stop-fill"></i> Clock Out
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6 mb-3">
+                                            <button class="btn btn-info me-2" id="refreshDataBtn">
+                                                <i class="bi bi-arrow-clockwise"></i> Refresh Data
+                                            </button>
+                                            <button class="btn btn-outline-light" id="exportDataBtn">
+                                                <i class="bi bi-download"></i> Export Report
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Employee Table -->
+                    <div class="row">
+                        <div class="col-12">
+                            <div class="card bg-secondary">
+                                <div class="card-header d-flex justify-content-between align-items-center">
+                                    <h5 class="mb-0"><i class="bi bi-table"></i> Employee Time Tracking</h5>
+                                    <div class="input-group" style="width: 300px;">
+                                        <span class="input-group-text bg-dark border-secondary text-light">
+                                            <i class="bi bi-search"></i>
+                                        </span>
+                                        <input type="text" class="form-control bg-dark border-secondary text-light" 
+                                               id="employeeSearch" placeholder="Search employees...">
+                                    </div>
+                                </div>
+                                <div class="card-body p-0">
+                                    <div class="table-responsive">
+                                        <table class="table table-dark table-hover mb-0">
+                                            <thead class="table-success">
+                                                <tr>
+                                                    <th>Employee</th>
+                                                    <th>Status</th>
+                                                    <th>Current Shift</th>
+                                                    <th>Pay Period Hours</th>
+                                                    <th>Total Hours</th>
+                                                    <th>Actions</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="employeeTableBody">
+                                                <tr>
+                                                    <td colspan="6" class="text-center py-4">
+                                                        <div class="spinner-border text-success" role="status">
+                                                            <span class="visually-hidden">Loading...</span>
+                                                        </div>
+                                                        <p class="mt-2 text-muted">Loading employee data...</p>
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Messages Container -->
+<div id="timeMessages" class="position-fixed top-0 start-50 translate-middle-x" style="z-index: 9999; margin-top: 100px;">
+</div>
+
+<script>
+// Time Tracking Dashboard JavaScript
+document.addEventListener('DOMContentLoaded', function() {
+    const refreshBtn = document.getElementById('refreshDataBtn');
+    const quickActionEmployee = document.getElementById('quickActionEmployee');
+    const quickClockInBtn = document.getElementById('quickClockInBtn');
+    const quickClockOutBtn = document.getElementById('quickClockOutBtn');
+    const employeeSearch = document.getElementById('employeeSearch');
+    const exportBtn = document.getElementById('exportDataBtn');
+    
+    let employeesData = [];
+    let statsData = {};
+    
+    // Auto-refresh every 30 seconds
+    let autoRefreshInterval;
+    
+    // Load data when page loads
+    loadTimeTrackingData();
+    startAutoRefresh();
+    
+    // Event listeners
+    refreshBtn.addEventListener('click', loadTimeTrackingData);
+    quickActionEmployee.addEventListener('change', updateQuickActionButtons);
+    quickClockInBtn.addEventListener('click', () => quickClockAction('in'));
+    quickClockOutBtn.addEventListener('click', () => quickClockAction('out'));
+    employeeSearch.addEventListener('input', filterEmployees);
+    exportBtn.addEventListener('click', exportTimeReport);
+    
+    function loadTimeTrackingData() {
+        showLoading();
+        
+        // Load statistics
+        fetch('/stats')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    updateStatistics(data.stats);
+                    statsData = data.stats;
+                }
+            })
+            .catch(error => {
+                console.error('Error loading stats:', error);
+                showMessage('Failed to load statistics', 'warning');
+            });
+        
+        // Load employees
+        fetch('/api/time/employees')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    employeesData = data.employees;
+                    displayEmployees(employeesData);
+                    updateQuickActionDropdown(employeesData);
+                    hideLoading();
+                } else {
+                    showMessage(data.message || 'Failed to load employee data', 'danger');
+                    hideLoading();
+                }
+            })
+            .catch(error => {
+                console.error('Error loading employees:', error);
+                showMessage('An error occurred while loading employee data', 'danger');
+                hideLoading();
+            });
+    }
+    
+    function updateStatistics(stats) {
+        document.getElementById('totalEmployees').textContent = stats.total_employees;
+        document.getElementById('clockedInCount').textContent = stats.currently_clocked_in;
+        document.getElementById('payPeriodHours').textContent = stats.total_pay_period_hours + 'h';
+        document.getElementById('totalHours').textContent = stats.total_all_time_hours + 'h';
+    }
+    
+    function displayEmployees(employees) {
+        const tbody = document.getElementById('employeeTableBody');
+        
+        if (employees.length === 0) {
+            // Safe loading state display
+            tbody.innerHTML = '';
+            const loadingRow = document.createElement('tr');
+            const loadingCell = document.createElement('td');
+            loadingCell.colSpan = 6;
+            loadingCell.className = 'text-center text-muted py-4';
+            loadingCell.innerHTML = '<i class="bi bi-hourglass-split"></i> Loading employees...';
+            loadingRow.appendChild(loadingCell);
+            tbody.appendChild(loadingRow);
+            return;
+        }
+        
+        // Safe employee table rendering
+        tbody.innerHTML = '';
+        employees.forEach(emp => {
+            const row = document.createElement('tr');
+            
+            // Create cells safely
+            const nameCell = document.createElement('td');
+            nameCell.textContent = emp.name || 'N/A';
+            
+            const hoursCell = document.createElement('td');
+            hoursCell.textContent = emp.total_hours || '0';
+            
+            const statusCell = document.createElement('td');
+            const statusBadge = document.createElement('span');
+            statusBadge.className = `badge bg-${emp.status === 'active' ? 'success' : 'secondary'}`;
+            statusBadge.textContent = emp.status || 'inactive';
+            statusCell.appendChild(statusBadge);
+            
+            const actionsCell = document.createElement('td');
+            const btnGroup = document.createElement('div');
+            btnGroup.className = 'btn-group btn-group-sm';
+            
+            const viewBtn = document.createElement('button');
+            viewBtn.className = 'btn btn-outline-primary';
+            viewBtn.innerHTML = '<i class="bi bi-eye"></i>';
+            viewBtn.title = 'View Details';
+            btnGroup.appendChild(viewBtn);
+            
+            actionsCell.appendChild(btnGroup);
+            
+            row.appendChild(nameCell);
+            row.appendChild(hoursCell);
+            row.appendChild(statusCell);
+            row.appendChild(actionsCell);
+            
+            tbody.appendChild(row);
+        });
+    }
+    
+    function updateQuickActionDropdown(employees) {
+        const select = document.getElementById('quickActionEmployee');
+        select.innerHTML = '<option value="">Select Employee...</option>';
+        
+        employees.forEach(emp => {
+            const option = document.createElement('option');
+            option.value = emp.name;
+            option.textContent = emp.name;
+            option.dataset.clockedIn = emp.is_clocked_in;
+            select.appendChild(option);
+        });
+    }
+    
+    function updateQuickActionButtons() {
+        const select = document.getElementById('quickActionEmployee');
+        const selectedOption = select.options[select.selectedIndex];
+        
+        if (select.value) {
+            const isClockedIn = selectedOption.dataset.clockedIn === 'true';
+            quickClockInBtn.disabled = isClockedIn;
+            quickClockOutBtn.disabled = !isClockedIn;
+        } else {
+            quickClockInBtn.disabled = true;
+            quickClockOutBtn.disabled = true;
+        }
+    }
+    
+    function quickClockAction(action) {
+        const employeeName = document.getElementById('quickActionEmployee').value;
+        if (employeeName) {
+            clockAction(employeeName, action);
+        }
+    }
+    
+    function filterEmployees() {
+        const searchTerm = employeeSearch.value.toLowerCase();
+        const filteredEmployees = employeesData.filter(emp => 
+            emp.name.toLowerCase().includes(searchTerm) ||
+            (emp.discord_username && emp.discord_username.toLowerCase().includes(searchTerm))
+        );
+        displayEmployees(filteredEmployees);
+    }
+    
+    function exportTimeReport() {
+        // Create CSV content
+        const csvContent = [
+            ['Employee', 'Status', 'Pay Period Hours', 'Total Hours', 'Last Updated'],
+            ...employeesData.map(emp => [
+                emp.name,
+                emp.is_clocked_in ? 'Clocked In' : 'Clocked Out',
+                emp.pay_period_hours,
+                (emp.total_time_seconds / 3600).toFixed(2),
+                emp.updated_at
+            ])
+        ].map(row => row.join(',')).join('\n');
+        
+        // Download CSV
+        const blob = new Blob([csvContent], { type: 'text/csv' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `time_report_${new Date().toISOString().split('T')[0]}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(url);
+        
+        showMessage('Time report exported successfully', 'success');
+    }
+    
+    function startAutoRefresh() {
+        autoRefreshInterval = setInterval(() => {
+            loadTimeTrackingData();
+        }, 30000); // Refresh every 30 seconds
+    }
+    
+    function showLoading() {
+        const tbody = document.getElementById('employeeTableBody');
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="6" class="text-center py-4">
+                    <div class="spinner-border text-success" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2 text-muted">Loading employee data...</p>
+                </td>
+            </tr>
+        `;
+    }
+    
+    function hideLoading() {
+        // Loading is hidden when data is displayed
+    }
+    
+    // Global function for button clicks
+    window.clockAction = function(employeeName, action) {
+        const actionText = action === 'in' ? 'Clock In' : 'Clock Out';
+        const endpoint = action === 'in' ? '/clock-in' : '/clock-out';
+        
+        // Disable all action buttons temporarily
+        const actionButtons = document.querySelectorAll('button[onclick*="clockAction"]');
+        actionButtons.forEach(btn => btn.disabled = true);
+        
+        fetch(endpoint, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                employee_name: employeeName
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showMessage(data.message, 'success');
+                loadTimeTrackingData(); // Refresh data
+                
+                // Reset quick action dropdown
+                document.getElementById('quickActionEmployee').value = '';
+                updateQuickActionButtons();
+            } else {
+                showMessage(data.message || `Failed to ${actionText.toLowerCase()}`, 'danger');
+            }
+        })
+        .catch(error => {
+            console.error(`Error with ${actionText}:`, error);
+            showMessage(`An error occurred during ${actionText.toLowerCase()}`, 'danger');
+        })
+        .finally(() => {
+            // Re-enable action buttons
+            actionButtons.forEach(btn => btn.disabled = false);
+        });
+    };
+    
+    function escapeHtml(text) {
+        const map = {
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#039;'
+        };
+        return text.replace(/[&<>"']/g, function(m) { return map[m]; });
+    }
+    
+    function showMessage(message, type) {
+        const messagesContainer = document.getElementById('timeMessages');
+        const alertDiv = document.createElement('div');
+        alertDiv.className = `alert alert-${type} alert-dismissible fade show`;
+        alertDiv.innerHTML = `
+            ${message}
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert"></button>
+        `;
+        
+        messagesContainer.appendChild(alertDiv);
+        
+        // Auto-remove after 5 seconds
+        setTimeout(() => {
+            if (alertDiv.parentNode) {
+                alertDiv.remove();
+            }
+        }, 5000);
+    }
+    
+    // Cleanup on page unload
+    window.addEventListener('beforeunload', () => {
+        if (autoRefreshInterval) {
+            clearInterval(autoRefreshInterval);
+        }
+    });
+});
+</script>
+{% endblock %}

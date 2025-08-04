@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+
+{% block title %}Database Management{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="card bg-dark border-secondary">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0">
+                        <i class="bi bi-database"></i> Client Management
+                    </h4>
+                    <p class="mb-0 text-light">Manage Splashtop clients and basic information</p>
+                </div>
+                <div class="card-body">
+                    <!-- Navigation Tabs -->
+                    <ul class="nav nav-tabs nav-fill mb-4" id="dbTabs">
+                        <li class="nav-item">
+                            <button class="nav-link active" id="clients-tab" data-bs-toggle="tab" data-bs-target="#clients">
+                                <i class="bi bi-people"></i> Client Management
+                            </button>
+                        </li>
+                        <li class="nav-item">
+                            <button class="nav-link" id="websites-tab" data-bs-toggle="tab" data-bs-target="#websites">
+                                <i class="bi bi-globe"></i> Websites
+                            </button>
+                        </li>
+                    </ul>
+
+                    <!-- Tab Content -->
+                    <div class="tab-content" id="dbTabContent">
+                        <!-- Clients Tab -->
+                        <div class="tab-pane fade show active" id="clients">
+                            <div class="table-responsive">
+                                <table class="table table-dark table-striped table-hover">
+                                    <thead class="table-primary">
+                                        <tr>
+                                            <th>Client Name</th>
+                                            <th>Status</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="clientsTableBody">
+                                        <!-- Client data will be loaded here -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Websites Tab -->
+                        <div class="tab-pane fade" id="websites">
+                            <div class="table-responsive">
+                                <table class="table table-dark table-striped table-hover">
+                                    <thead class="table-primary">
+                                        <tr>
+                                            <th>Website</th>
+                                            <th>Client</th>
+                                            <th>Status</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="websitesTableBody">
+                                        <!-- Website data will be loaded here -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Clean JavaScript without CC functionality
+document.addEventListener('DOMContentLoaded', function() {
+    loadClients();
+    loadWebsites();
+});
+
+function loadClients() {
+    // Load client data without CC information
+    fetch('/api/clients', {
+        method: 'GET',
+        credentials: 'include'
+    })
+        .then(response => response.json())
+        .then(data => {
+            const tbody = document.getElementById('clientsTableBody');
+            // Clear table body safely
+            while (tbody.firstChild) {
+                tbody.removeChild(tbody.firstChild);
+            }
+            
+            // Handle different response structures
+            const clients = Array.isArray(data) ? data : (data.clients || data.data || []);
+            
+            clients.forEach(client => {
+                const row = document.createElement('tr');
+                
+                // Create cells safely
+                const nameCell = document.createElement('td');
+                nameCell.className = 'fw-bold';
+                nameCell.textContent = client.client_name || 'N/A';
+                
+                const statusCell = document.createElement('td');
+                const statusBadge = document.createElement('span');
+                statusBadge.className = 'badge bg-info';
+                statusBadge.textContent = 'Active';
+                statusCell.appendChild(statusBadge);
+                
+                const actionsCell = document.createElement('td');
+                const btnGroup = document.createElement('div');
+                btnGroup.className = 'btn-group btn-group-sm';
+                const viewBtn = document.createElement('button');
+                viewBtn.className = 'btn btn-outline-primary';
+                viewBtn.title = 'View Details';
+                viewBtn.innerHTML = '<i class="bi bi-eye"></i>';
+                btnGroup.appendChild(viewBtn);
+                actionsCell.appendChild(btnGroup);
+                
+                row.appendChild(nameCell);
+                row.appendChild(statusCell);
+                row.appendChild(actionsCell);
+                tbody.appendChild(row);
+            });
+        })
+        .catch(error => console.error('Error loading clients:', error));
+}
+
+function loadWebsites() {
+    // Load website data
+    fetch('/api/wash-lists/get-websites', {
+        method: 'GET',
+        credentials: 'include'
+    })
+        .then(response => response.json())
+        .then(data => {
+            const tbody = document.getElementById('websitesTableBody');
+            tbody.innerHTML = '';
+            
+            // Handle different response structures
+            const websites = Array.isArray(data) ? data : (data.websites || data.data || []);
+            
+            websites.forEach(website => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td class="fw-bold">${website.website_name}</td>
+                    <td>${website.client_name}</td>
+                    <td><span class="badge bg-success">Active</span></td>
+                    <td>
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-primary" title="View Details">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        })
+        .catch(error => console.error('Error loading websites:', error));
+}
+</script>
+{% endblock %}

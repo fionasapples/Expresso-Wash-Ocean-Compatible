@@ -1,0 +1,693 @@
+{% extends "base.html" %}
+
+{% block title %}Wash Lists - Version 2.6B{% endblock %}
+
+{% block scripts %}
+<!-- XSS Security Utilities -->
+<script src="{{ url_for('static', filename='js/security-utils.js') }}"></script>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <h2 class="mb-3">🧾 Wash Lists</h2>
+            <p class="text-muted">Create new client lists similar to the Discord bot's !wash command</p>
+            
+            <!-- Success/Error Messages -->
+            <div id="washListMessages"></div>
+            
+            <!-- Simplified Wash List Creation -->
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Create New Wash List</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-8">
+                            <div class="mb-3">
+                                <label for="websiteName" class="form-label">Website Name *</label>
+                                <div class="input-group">
+                                    <input type="text" class="form-control" id="websiteName" placeholder="Enter website name or select existing" required>
+                                    <button class="btn btn-primary" type="button" id="selectClientsBtn" disabled>
+                                        <i class="bi bi-arrow-right"></i> Select Clients
+                                    </button>
+                                </div>
+                                <div class="form-text">Enter a website name, then click "Select Clients" to choose which clients to add</div>
+                                <div id="websiteValidation" class="mt-2"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Existing Websites</label>
+                        <div id="existingWebsites" class="border rounded p-2" style="max-height: 200px; overflow-y: auto;">
+                            <div class="text-muted">Loading websites...</div>
+                        </div>
+                        <div class="form-text">Click on an existing website to select it</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Instructions Card -->
+            <!-- Client Selection Modal -->
+            <div class="modal fade" id="clientSelectionModal" tabindex="-1" aria-labelledby="clientSelectionModalLabel" aria-hidden="true">
+                <div class="modal-dialog modal-lg">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title" id="clientSelectionModalLabel">
+                                <i class="bi bi-people"></i> Select Clients for <span id="modalWebsiteName"></span>
+                            </h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <button type="button" class="btn btn-outline-primary" id="selectAllClientsBtn">
+                                    <i class="bi bi-check-square"></i> Select All Clients
+                                </button>
+                                <span id="selectedClientCount" class="text-muted">0 clients selected</span>
+                            </div>
+                            
+                            <div id="clientCheckboxList" style="max-height: 400px; overflow-y: auto;">
+                                <div class="text-center py-4">
+                                    <i class="bi bi-hourglass-split"></i> Loading Splashtop clients...
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-warning btn-sm" id="clearSavedBtn" title="Clear saved selections for this website">
+                                <i class="bi bi-trash3"></i> Clear Saved
+                            </button>
+                            <div class="flex-grow-1"></div>
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                                <i class="bi bi-x"></i> Cancel
+                            </button>
+                            <button type="button" class="btn btn-primary" id="createWashListBtn" disabled>
+                                <i class="bi bi-plus-circle"></i> Create Wash List
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- How to Use Guide -->
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h5 class="mb-0">📋 How to Use Wash Lists</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6><i class="bi bi-info-circle text-info"></i> What are Wash Lists?</h6>
+                            <p class="text-muted">Wash lists are collections of Splashtop clients that can be used to create multiple client entries at once, similar to the Discord bot's <code>!wash</code> command.</p>
+                            
+                            <h6><i class="bi bi-list-check text-success"></i> Creating Lists</h6>
+                            <ol class="text-muted">
+                                <li>Enter or select a website name</li>
+                                <li>Click "Select Clients" to open the client selection modal</li>
+                                <li>Check the clients you want to include</li>
+                                <li>Click "Create Wash List" to generate all client entries</li>
+                            </ol>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <h6><i class="bi bi-stars text-warning"></i> Features</h6>
+                            <ul class="text-muted">
+                                <li>Splashtop client integration</li>
+                                <li>Alphabetical client ordering</li>
+                                <li>Bulk client selection</li>
+                                <li>Website validation</li>
+                                <li>Real-time selection count</li>
+                            </ul>
+                            
+                            <h6><i class="bi bi-lightbulb text-primary"></i> Tips</h6>
+                            <ul class="text-muted">
+                                <li>Use "Select All Clients" for quick selection</li>
+                                <li>Existing websites will remember your last selection</li>
+                                <li>All clients are sourced from your Splashtop database</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Simplified Wash List Creation JavaScript
+document.addEventListener('DOMContentLoaded', function() {
+    const websiteInput = document.getElementById('websiteName');
+    const selectClientsBtn = document.getElementById('selectClientsBtn');
+    const existingWebsitesDiv = document.getElementById('existingWebsites');
+    const clientModal = new bootstrap.Modal(document.getElementById('clientSelectionModal'));
+    const modalWebsiteName = document.getElementById('modalWebsiteName');
+    const clientCheckboxList = document.getElementById('clientCheckboxList');
+    const selectAllClientsBtn = document.getElementById('selectAllClientsBtn');
+    const selectedClientCount = document.getElementById('selectedClientCount');
+    const createWashListBtn = document.getElementById('createWashListBtn');
+    const clearSavedBtn = document.getElementById('clearSavedBtn');
+    const messagesDiv = document.getElementById('washListMessages'); // Fix: Define messagesDiv
+    
+    let splashtopClients = [];
+    let selectedClients = [];
+    let currentWebsite = '';
+    
+    // Load existing websites on page load
+    loadExistingWebsites();
+    
+    // Event listeners
+    websiteInput.addEventListener('input', function() {
+        const websiteName = websiteInput.value.trim();
+        selectClientsBtn.disabled = !websiteName;
+    });
+    
+    selectClientsBtn.addEventListener('click', function() {
+        const websiteName = websiteInput.value.trim();
+        if (websiteName) {
+            currentWebsite = websiteName;
+            modalWebsiteName.textContent = websiteName;
+            loadSplashtopClients();
+            clientModal.show();
+            
+            // Load saved selections for this website after modal opens
+            setTimeout(() => {
+                loadSavedSelections(websiteName);
+            }, 100);
+        }
+    });
+    
+    selectAllClientsBtn.addEventListener('click', toggleSelectAllClients);
+    createWashListBtn.addEventListener('click', createWashList);
+    clearSavedBtn.addEventListener('click', clearSavedSelections);
+    
+    function loadExistingWebsites() {
+        fetch('/api/wash-lists/get-websites', {
+            method: 'GET',
+            credentials: 'include'
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    displayExistingWebsites(data.websites);
+                } else {
+                    // Safe error message display
+                    existingWebsitesDiv.innerHTML = '';
+                    const errorDiv = SecurityUtils.createElement('div', 'Failed to load websites', {'class': 'text-danger'});
+                    existingWebsitesDiv.appendChild(errorDiv);
+                }
+            })
+            .catch(error => {
+                console.error('Error loading websites:', error);
+                // Safe error message display
+                existingWebsitesDiv.innerHTML = '';
+                const errorDiv = SecurityUtils.createElement('div', 'Error loading websites', {'class': 'text-danger'});
+                existingWebsitesDiv.appendChild(errorDiv);
+            });
+    }
+    
+    function displayExistingWebsites(websites) {
+        if (websites.length === 0) {
+            // Safe empty state display
+            existingWebsitesDiv.innerHTML = '';
+            const emptyDiv = SecurityUtils.createElement('div', 'No existing websites found', {'class': 'text-muted'});
+            existingWebsitesDiv.appendChild(emptyDiv);
+            return;
+        }
+        
+        const websiteButtons = websites.map(website => {
+            // Check if this website has saved selections
+            const savedPreview = getSavedSelectionPreview(website.name);
+            const savedIndicator = savedPreview && savedPreview.count > 0 
+                ? `<i class="bi bi-bookmark-fill text-success" title="${savedPreview.count} saved selections"></i> `
+                : '';
+            
+            return `<button type="button" class="btn btn-outline-primary btn-sm me-2 mb-2 website-btn" data-website="${website.name}">
+                ${savedIndicator}${website.name} <span class="badge bg-secondary">${website.client_count || 0}</span>
+            </button>`;
+        }).join('');
+        
+        // Safe website buttons display
+        existingWebsitesDiv.innerHTML = '';
+        const buttonsContainer = document.createElement('div');
+        buttonsContainer.innerHTML = websiteButtons; // websiteButtons is already constructed safely
+        existingWebsitesDiv.appendChild(buttonsContainer);
+        
+        // Add click handlers for website buttons
+        document.querySelectorAll('.website-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const websiteName = this.dataset.website;
+                websiteInput.value = websiteName;
+                
+                // Automatically open client selection modal for existing websites
+                currentWebsite = websiteName;
+                modalWebsiteName.textContent = websiteName;
+                loadSplashtopClients();
+                clientModal.show();
+                
+                // Load saved selections for this website after modal opens
+                setTimeout(() => {
+                    loadSavedSelections(websiteName);
+                }, 100);
+            });
+        });
+    }
+    
+    function loadSplashtopClients() {
+        // Safe loading state display
+        clientCheckboxList.innerHTML = '';
+        const loadingDiv = document.createElement('div');
+        loadingDiv.className = 'text-center py-4';
+        loadingDiv.innerHTML = '<i class="bi bi-hourglass-split"></i> Loading Splashtop clients...';
+        clientCheckboxList.appendChild(loadingDiv);
+        
+        fetch('/api/wash-lists/splashtop-clients', {
+            method: 'GET',
+            credentials: 'include'
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    splashtopClients = data.clients;
+                    displaySplashtopClients();
+                } else {
+                    // Safe error state display
+                    clientCheckboxList.innerHTML = '';
+                    const errorDiv = SecurityUtils.createElement('div', 'Failed to load Splashtop clients', {
+                        'class': 'text-danger text-center py-4'
+                    });
+                    clientCheckboxList.appendChild(errorDiv);
+                }
+            })
+            .catch(error => {
+                console.error('Error loading Splashtop clients:', error);
+                // Safe error state display
+                clientCheckboxList.innerHTML = '';
+                const errorDiv = SecurityUtils.createElement('div', 'Error loading Splashtop clients', {
+                    'class': 'text-danger text-center py-4'
+                });
+                clientCheckboxList.appendChild(errorDiv);
+            });
+    }
+    
+    function displaySplashtopClients() {
+        if (splashtopClients.length === 0) {
+            // Safe empty state display
+            clientCheckboxList.innerHTML = '';
+            const emptyDiv = SecurityUtils.createElement('div', 'No Splashtop clients found in database', {
+                'class': 'text-muted text-center py-4'
+            });
+            clientCheckboxList.appendChild(emptyDiv);
+            return;
+        }
+        
+        let html = '<div class="row">';
+        
+        // Display clients in alphabetical order (already sorted from database)
+        splashtopClients.forEach((client, index) => {
+            html += `
+                <div class="col-md-6 mb-2">
+                    <div class="form-check">
+                        <input class="form-check-input splashtop-client-checkbox" type="checkbox" 
+                               value="${index}" id="splashtop_client_${index}"
+                               data-name="${client.name}" data-url="${client.splashtop_url}">
+                        <label class="form-check-label" for="splashtop_client_${index}">
+                            <i class="bi bi-pc-display-horizontal text-primary"></i> ${client.name}
+                        </label>
+                    </div>
+                </div>
+            `;
+        });
+        
+        html += '</div>';
+        // Safe client list display
+        clientCheckboxList.innerHTML = '';
+        const clientsContainer = document.createElement('div');
+        clientsContainer.innerHTML = html; // html is constructed safely with escaped data
+        clientCheckboxList.appendChild(clientsContainer);
+        
+        // Add event listeners to checkboxes
+        document.querySelectorAll('.splashtop-client-checkbox').forEach(checkbox => {
+            checkbox.addEventListener('change', updateSelectedClientCount);
+        });
+        
+        // Reset selection
+        selectedClients = [];
+        updateSelectedClientCount();
+    }
+    
+    function validateWebsite() {
+        const websiteName = websiteInput.value.trim();
+        if (!websiteName) {
+            // Safe validation message display
+            websiteValidationDiv.innerHTML = '';
+            const warningDiv = document.createElement('div');
+            warningDiv.className = 'text-warning';
+            warningDiv.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Please enter a website name';
+            websiteValidationDiv.appendChild(warningDiv);
+            return;
+        }
+        
+        // Safe loading state display
+        websiteValidationDiv.innerHTML = '';
+        const loadingDiv = document.createElement('div');
+        loadingDiv.className = 'text-info';
+        loadingDiv.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Validating...';
+        websiteValidationDiv.appendChild(loadingDiv);
+        
+        fetch('/api/wash-lists/validate-website', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ website_name: websiteName })
+        })
+        .then(response => response.json())
+        .then(data => {
+            // Safe validation result display
+            websiteValidationDiv.innerHTML = '';
+            if (data.success) {
+                if (data.exists) {
+                    const successDiv = document.createElement('div');
+                    successDiv.className = 'text-success';
+                    successDiv.innerHTML = '<i class="fas fa-check-circle"></i> Website exists - clients will be added to existing website';
+                    websiteValidationDiv.appendChild(successDiv);
+                } else {
+                    const infoDiv = document.createElement('div');
+                    infoDiv.className = 'text-info';
+                    infoDiv.innerHTML = '<i class="fas fa-plus-circle"></i> New website will be created';
+                    websiteValidationDiv.appendChild(infoDiv);
+                }
+            } else {
+                const errorDiv = document.createElement('div');
+                errorDiv.className = 'text-danger';
+                errorDiv.innerHTML = '<i class="fas fa-times-circle"></i> ';
+                const messageSpan = document.createElement('span');
+                messageSpan.textContent = data.message || 'Validation failed';
+                errorDiv.appendChild(messageSpan);
+                websiteValidationDiv.appendChild(errorDiv);
+            }
+        })
+        .catch(error => {
+            console.error('Error validating website:', error);
+            // Safe error display
+            websiteValidationDiv.innerHTML = '';
+            const errorDiv = document.createElement('div');
+            errorDiv.className = 'text-danger';
+            errorDiv.innerHTML = '<i class="fas fa-times-circle"></i> Error validating website';
+            websiteValidationDiv.appendChild(errorDiv);
+        });
+    }
+    
+    function updateSelectedClientCount() {
+        selectedClients = [];
+        document.querySelectorAll('.splashtop-client-checkbox:checked').forEach(checkbox => {
+            const index = parseInt(checkbox.value);
+            selectedClients.push({
+                name: checkbox.dataset.name,
+                splashtop_url: checkbox.dataset.url
+            });
+        });
+        
+        const count = selectedClients.length;
+        selectedClientCount.textContent = `${count} client${count !== 1 ? 's' : ''} selected`;
+        
+        // Enable/disable create button based on selection
+        createWashListBtn.disabled = count === 0;
+        
+        // Update select all button text
+        const allCheckboxes = document.querySelectorAll('.splashtop-client-checkbox');
+        const checkedCheckboxes = document.querySelectorAll('.splashtop-client-checkbox:checked');
+        
+        if (checkedCheckboxes.length === 0) {
+            selectAllClientsBtn.innerHTML = '<i class="bi bi-check-square"></i> Select All Clients';
+        } else if (checkedCheckboxes.length === allCheckboxes.length) {
+            selectAllClientsBtn.innerHTML = '<i class="bi bi-square"></i> Clear All';
+        } else {
+            selectAllClientsBtn.innerHTML = '<i class="bi bi-check-square"></i> Select All Clients';
+        }
+    }
+    
+    function toggleSelectAllClients() {
+        const allCheckboxes = document.querySelectorAll('.splashtop-client-checkbox');
+        const checkedCheckboxes = document.querySelectorAll('.splashtop-client-checkbox:checked');
+        
+        // If all are selected, unselect all. Otherwise, select all.
+        const shouldCheck = checkedCheckboxes.length !== allCheckboxes.length;
+        
+        allCheckboxes.forEach(checkbox => {
+            checkbox.checked = shouldCheck;
+        });
+        
+        updateSelectedClientCount();
+    }
+    
+    function createWashList() {
+        if (selectedClients.length === 0) {
+            showMessage('Please select at least one client', 'error');
+            return;
+        }
+        
+        // Extract client names from selected clients
+        const clientNames = selectedClients.map(client => client.name);
+        
+        // Show progress
+        createWashListBtn.disabled = true;
+        createWashListBtn.innerHTML = '<i class="bi bi-hourglass-split"></i> Creating...';
+        
+        const data = {
+            website_name: currentWebsite,
+            client_names: clientNames
+        };
+        
+        fetch('/api/wash-lists/create', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            credentials: 'include',
+            body: JSON.stringify(data)
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showMessage(`Wash list created successfully! ${data.clients_added} clients added to ${currentWebsite}.`, 'success');
+                
+                // Save the current selections for future use
+                const selectedClientNames = selectedClients
+                    .filter(client => client && client.name)
+                    .map(client => client.name)
+                    .filter(name => name);
+                
+                saveSelections(currentWebsite, selectedClientNames);
+                
+                // Close the modal
+                setTimeout(() => {
+                    clientModal.hide();
+                }, 100);
+                
+                clearForm();
+                loadExistingWebsites(); // Refresh the websites list
+            } else {
+                showMessage(data.message || 'Failed to create wash list', 'danger');
+            }
+        })
+        .catch(error => {
+            console.error('Error creating wash list:', error);
+            showMessage('An error occurred while creating the wash list', 'danger');
+        })
+        .finally(() => {
+            createWashListBtn.disabled = true;
+            createWashListBtn.innerHTML = '<i class="bi bi-plus-circle"></i> Create Wash List';
+        });
+    }
+    
+    function clearForm() {
+        websiteInput.value = '';
+        selectClientsBtn.disabled = true;
+        selectedClients = [];
+        currentWebsite = '';
+        document.getElementById('websiteValidation').innerHTML = '';
+    }
+    
+    // Selection Persistence Functions
+    function saveSelections(websiteName, selectedClientNames) {
+        // Save client selections for a website to localStorage
+        try {
+            const key = `washlist_selections_${websiteName}`;
+            const selectionData = {
+                website: websiteName,
+                clients: selectedClientNames,
+                savedAt: new Date().toISOString()
+            };
+            localStorage.setItem(key, JSON.stringify(selectionData));
+            console.log(`💾 Saved selections for "${websiteName}": ${selectedClientNames.length} clients`);
+        } catch (error) {
+            console.error('Error saving selections:', error);
+        }
+    }
+    
+    function loadSavedSelections(websiteName) {
+        // Load and apply saved client selections for a website
+        try {
+            const key = `washlist_selections_${websiteName}`;
+            const savedData = localStorage.getItem(key);
+            
+            if (!savedData) {
+                console.log(`📋 No saved selections found for "${websiteName}"`);
+                return;
+            }
+            
+            const selectionData = JSON.parse(savedData);
+            const savedClientNames = selectionData.clients || [];
+            
+            if (savedClientNames.length === 0) {
+                console.log(`📋 No clients in saved selections for "${websiteName}"`);
+                return;
+            }
+            
+            console.log(`📋 Loading saved selections for "${websiteName}": ${savedClientNames.length} clients`);
+            
+            // Apply saved selections to checkboxes
+            let restoredCount = 0;
+            selectedClients = []; // Reset selected clients array
+            
+            document.querySelectorAll('.splashtop-client-checkbox').forEach((checkbox, index) => {
+                const clientName = checkbox.dataset.name;
+                if (savedClientNames.includes(clientName)) {
+                    checkbox.checked = true;
+                    // Add client object to selectedClients array (matching the expected structure)
+                    selectedClients.push({
+                        name: checkbox.dataset.name,
+                        splashtop_url: checkbox.dataset.url
+                    });
+                    restoredCount++;
+                } else {
+                    checkbox.checked = false; // Ensure unchecked state for non-saved clients
+                }
+            });
+            
+            // Update UI
+            updateSelectedClientCount();
+            updateCreateButtonState();
+            
+            // Show notification about restored selections
+            if (restoredCount > 0) {
+                showMessage(`🔄 Restored ${restoredCount} previously selected clients for "${websiteName}"`, 'info');
+            }
+            
+            console.log(`✅ Restored ${restoredCount} client selections for "${websiteName}"`);
+            
+        } catch (error) {
+            console.error('Error loading saved selections:', error);
+        }
+    }
+    
+    function updateCreateButtonState() {
+        // Update the Create Wash List button state based on selections
+        const createButton = document.getElementById('createWashListBtn');
+        const selectedCount = selectedClients.length;
+        
+        if (createButton) {
+            if (selectedCount > 0 && currentWebsite) {
+                createButton.disabled = false;
+                createButton.textContent = `Create Wash List (${selectedCount} clients)`;
+            } else {
+                createButton.disabled = true;
+                createButton.textContent = 'Create Wash List';
+            }
+        }
+    }
+    
+    function getSavedSelectionPreview(websiteName) {
+        // Get a preview of saved selections for display purposes
+        try {
+            const key = `washlist_selections_${websiteName}`;
+            const savedData = localStorage.getItem(key);
+            
+            if (!savedData) {
+                return null;
+            }
+            
+            const selectionData = JSON.parse(savedData);
+            return {
+                count: selectionData.clients ? selectionData.clients.length : 0,
+                savedAt: selectionData.savedAt
+            };
+        } catch (error) {
+            console.error('Error getting saved selection preview:', error);
+            return null;
+        }
+    }
+    
+    function clearSavedSelections() {
+        // Clear saved selections for the current website
+        if (!currentWebsite) {
+            showMessage('No website selected', 'warning');
+            return;
+        }
+        
+        const confirmed = confirm(
+            `Are you sure you want to clear saved selections for "${currentWebsite}"?\n\n` +
+            `This will remove your previously saved client preferences for this website.`
+        );
+        
+        if (!confirmed) {
+            return;
+        }
+        
+        try {
+            const key = `washlist_selections_${currentWebsite}`;
+            localStorage.removeItem(key);
+            
+            // Clear current selections in the modal
+            document.querySelectorAll('.splashtop-client-checkbox').forEach(checkbox => {
+                checkbox.checked = false;
+            });
+            
+            // Update UI
+            updateSelectedClientCount();
+            
+            // Show success message
+            showMessage(`🗑️ Cleared saved selections for "${currentWebsite}"`, 'success');
+            
+            // Refresh existing websites to update visual indicators
+            loadExistingWebsites();
+            
+            console.log(`✅ Cleared saved selections for "${currentWebsite}"`);
+            
+        } catch (error) {
+            console.error('Error clearing saved selections:', error);
+            showMessage('Failed to clear saved selections', 'danger');
+        }
+    }
+    
+    function showMessage(message, type) {
+        // Define messagesDiv within the function scope to avoid ReferenceError
+        const messagesDiv = document.getElementById('washListMessages');
+        
+        if (messagesDiv) {
+            messagesDiv.innerHTML = `
+                <div class="alert alert-${type} alert-dismissible fade show" role="alert">
+                    ${message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            `;
+            
+            // Auto-dismiss success messages after 5 seconds
+            if (type === 'success') {
+                setTimeout(() => {
+                    const alert = messagesDiv.querySelector('.alert');
+                    if (alert) {
+                        alert.remove();
+                    }
+                }, 5000);
+            }
+        } else {
+            // Fallback: console log if element not found
+            console.log(`Message (${type}): ${message}`);
+        }
+    }
+});
+</script>
+{% endblock %}

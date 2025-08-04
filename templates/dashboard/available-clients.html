@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+
+{% block title %}Available Clients - Discord Wash Bot{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1><i class="bi bi-list-ul"></i> Available Clients</h1>
+            <div class="text-muted">
+                <strong>{{ total_count }}</strong> clients available
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if available_clients %}
+    {% for website_name, clients in available_clients.items() %}
+    <div class="card mb-4">
+        <div class="card-header bg-success text-white">
+            <div class="d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="bi bi-globe"></i> {{ website_name }}
+                </h5>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-light text-dark">{{ clients|length }} clients</span>
+                    <button class="btn btn-outline-light btn-sm delete-list-btn" 
+                            data-website-name="{{ website_name }}"
+                            title="Delete this client list">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                {% for client in clients %}
+                <div class="col-lg-6 col-xl-4 mb-3" data-client-id="{{ client.id }}">
+                    <div class="card border-success">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div class="flex-grow-1">
+                                    <h6 class="card-title mb-1">{{ client.name }}</h6>
+                                    <small class="text-muted">
+                                        <i class="bi bi-circle-fill text-success"></i> Available
+                                    </small>
+                                    {% if client.splashtop_computer_id %}
+                                    <br><small class="text-info">
+                                        <i class="bi bi-display"></i> Remote Ready
+                                    </small>
+                                    {% endif %}
+                                </div>
+                                <button class="btn btn-primary btn-sm" 
+                                        data-client-id="{{ client.id }}"
+                                        data-client-name="{{ client.name }}">
+                                    <i class="bi bi-plus"></i> Claim
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+{% else %}
+    <div class="card">
+        <div class="card-body text-center py-5">
+            <i class="bi bi-inbox text-muted" style="font-size: 4rem;"></i>
+            <h4 class="mt-3 text-muted">No Available Clients</h4>
+            <p class="text-muted">All clients are currently assigned or there are no clients in the system.</p>
+            <a href="{{ url_for('dashboard.wash_lists') }}" class="btn btn-primary">
+                <i class="bi bi-plus-circle"></i> Create New Wash List
+            </a>
+        </div>
+    </div>
+{% endif %}
+
+<!-- Refresh Button -->
+<div class="row mt-4">
+    <div class="col-12 text-center">
+        <button class="btn btn-outline-primary" onclick="location.reload()">
+            <i class="bi bi-arrow-clockwise"></i> Refresh List
+        </button>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- Modular JavaScript Architecture -->
+<script src="{{ url_for('static', filename='js/modules/logging.js') }}?v={{ range(1000, 9999) | random }}"></script>
+<script src="{{ url_for('static', filename='js/modules/client-manager-core.js') }}?v={{ range(1000, 9999) | random }}"></script>
+<script src="{{ url_for('static', filename='js/modules/client-splashtop.js') }}?v={{ range(1000, 9999) | random }}"></script>
+<script src="{{ url_for('static', filename='js/modules/client-ui-updates.js') }}?v={{ range(1000, 9999) | random }}"></script>
+<script src="{{ url_for('static', filename='js/modules/client-event-handlers.js') }}?v={{ range(1000, 9999) | random }}"></script>
+<script src="{{ url_for('static', filename='js/modules/client-data-refresh.js') }}?v={{ range(1000, 9999) | random }}"></script>
+<script src="{{ url_for('static', filename='js/clients-unified.js') }}?v={{ range(1000, 9999) | random }}"></script>
+<script>
+// Delete List Functionality
+document.addEventListener('DOMContentLoaded', function() {
+    // Add event listeners for delete list buttons
+    document.querySelectorAll('.delete-list-btn').forEach(button => {
+        button.addEventListener('click', function(e) {
+            e.preventDefault();
+            const websiteName = this.dataset.websiteName;
+            deleteClientList(websiteName);
+        });
+    });
+});
+
+function deleteClientList(websiteName) {
+    // Show confirmation dialog
+    const confirmed = confirm(
+        `Are you sure you want to delete the "${websiteName}" client list?\n\n` +
+        `This will remove all clients from this website group. This action cannot be undone.`
+    );
+    
+    if (!confirmed) {
+        return;
+    }
+    
+    // Show loading state
+    const deleteBtn = document.querySelector(`[data-website-name="${websiteName}"]`);
+    const originalContent = deleteBtn.innerHTML;
+    deleteBtn.disabled = true;
+    deleteBtn.innerHTML = '<i class="bi bi-hourglass-split"></i>';
+    
+    // Make API call to delete the list
+    fetch('/api/clients/delete-list', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            website_name: websiteName
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            // Show success message
+            WashBotApp.showAlert(`Successfully deleted "${websiteName}" client list (${data.clients_deleted} clients removed)`, 'success');
+            
+            // Remove the entire card from the UI
+            const card = deleteBtn.closest('.card');
+            card.style.transition = 'opacity 0.3s ease';
+            card.style.opacity = '0';
+            
+            setTimeout(() => {
+                card.remove();
+                
+                // Check if there are no more client lists
+                const remainingCards = document.querySelectorAll('.card:not(.d-none)');
+                if (remainingCards.length === 0) {
+                    location.reload(); // Reload to show "No Available Clients" message
+                }
+            }, 300);
+        } else {
+            WashBotApp.showAlert(data.message || 'Failed to delete client list', 'error');
+            // Restore button state
+            deleteBtn.disabled = false;
+            deleteBtn.innerHTML = originalContent;
+        }
+    })
+    .catch(error => {
+        console.error('Error deleting client list:', error);
+        WashBotApp.showAlert('An error occurred while deleting the client list', 'error');
+        // Restore button state
+        deleteBtn.disabled = false;
+        deleteBtn.innerHTML = originalContent;
+    });
+}
+</script>
+{% endblock %}
