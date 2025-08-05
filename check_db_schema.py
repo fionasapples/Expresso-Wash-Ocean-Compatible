@@ -7,7 +7,10 @@ import sqlite3
 import os
 
 def check_database_schema():
-    db_path = r"C:\Users\logan\CascadeProjects\client-tracking-bot\discord-wash-bot-unified\client_tracking.db"
+    # Dynamic database path
+    from pathlib import Path
+    project_root = Path(__file__).parent.absolute()
+    db_path = str(project_root / "client_tracking.db")
     
     if not os.path.exists(db_path):
         print(f"ERROR: Database file not found: {db_path}")

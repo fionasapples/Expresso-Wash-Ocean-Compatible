@@ -1,6 +1,14 @@
 """
 Credit Card Management API for Discord Wash Bot Web Application.
 
+import sys
+from pathlib import Path
+
+# Add project root to Python path dynamically
+project_root = Path(__file__).parent.parent.absolute()
+if str(project_root) not in sys.path:
+    sys.path.insert(0, str(project_root))
+
 This module handles all credit card related operations including:
 - Adding credit card information to clients
 - Updating credit card details
@@ -18,10 +26,13 @@ from routes.auth import api_login_required
 # Import database configuration
 try:
     import sys
-    sys.path.insert(0, r"C:\Users\logan\CascadeProjects\client-tracking-bot")
+    
     from config import DATABASE_PATH
 except ImportError:
-    DATABASE_PATH = r"C:\Users\logan\CascadeProjects\client-tracking-bot\discord-wash-bot-unified\client_tracking.db"
+    # Dynamic database path for routes
+    from pathlib import Path
+    project_root = Path(__file__).parent.parent.absolute()
+    DATABASE_PATH = str(project_root / "client_tracking.db")
 
 credit_card_api_bp = Blueprint('credit_card_api', __name__, url_prefix='/api/credit-cards')
 logger = logging.getLogger(__name__)

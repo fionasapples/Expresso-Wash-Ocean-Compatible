@@ -7,7 +7,10 @@ import sqlite3
 
 def fix_hayven_status():
     """Update Hayven's employee record to reflect current clocked-in status."""
-    db_path = "client_tracking.db"
+    # Dynamic database path for root files
+    from pathlib import Path
+    project_root = Path(__file__).parent.absolute()
+    db_path = str(project_root / "client_master.db")
     
     with sqlite3.connect(db_path) as db:
         # Update Hayven's employee record to show clocked in

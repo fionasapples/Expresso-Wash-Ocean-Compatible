@@ -1,6 +1,14 @@
 """
 Photo Upload API for Discord Wash Bot Web Application.
 
+import sys
+from pathlib import Path
+
+# Add project root to Python path dynamically
+project_root = Path(__file__).parent.parent.absolute()
+if str(project_root) not in sys.path:
+    sys.path.insert(0, str(project_root))
+
 This module handles all photo proof upload operations including:
 - Payment proof uploads for reminder tasks
 - Photo validation and storage
@@ -20,16 +28,24 @@ from routes.auth import api_login_required
 # Import database configuration
 try:
     import sys
-    sys.path.insert(0, r"C:\Users\logan\CascadeProjects\client-tracking-bot")
+    
     from config import DATABASE_PATH
 except ImportError:
-    DATABASE_PATH = r"C:\Users\logan\CascadeProjects\client-tracking-bot\discord-wash-bot-unified\client_tracking.db"
+    # Dynamic database path for routes
+    from pathlib import Path
+    project_root = Path(__file__).parent.parent.absolute()
+    DATABASE_PATH = str(project_root / "client_tracking.db")
 
 photo_upload_api_bp = Blueprint('photo_upload_api', __name__, url_prefix='/api/photos')
 logger = logging.getLogger(__name__)
 
 # Configuration
-UPLOAD_FOLDER = r"C:\Users\logan\CascadeProjects\client-tracking-bot\discord-wash-bot-unified\static\uploads"
+# Dynamic upload folder path
+from pathlib import Path
+project_root = Path(__file__).parent.parent.absolute()
+UPLOAD_FOLDER = project_root / "static" / "uploads"
+UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)  # Ensure directory exists
+UPLOAD_FOLDER = str(UPLOAD_FOLDER)  # Convert back to string for Flask
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB
 ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
 

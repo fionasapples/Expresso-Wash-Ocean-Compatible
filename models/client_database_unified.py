@@ -1,6 +1,14 @@
 """
 Unified Client Database for Discord Wash Bot Web Application.
 
+import sys
+from pathlib import Path
+
+# Add project root to Python path dynamically
+project_root = Path(__file__).parent.parent.absolute()
+if str(project_root) not in sys.path:
+    sys.path.insert(0, str(project_root))
+
 This module provides a unified interface to all client database operations
 by combining the specialized operation modules:
 - Client Master Operations (CRUD for client_master table)
@@ -26,7 +34,7 @@ try:
 except ImportError:
     # Fallback for development environment
     import sys
-    sys.path.insert(0, r"C:\Users\logan\CascadeProjects\client-tracking-bot")
+    
     from database import Database
 
 
@@ -41,8 +49,10 @@ class ClientDatabase(Database):
     def __init__(self, db_path: str = None):
         """Initialize the unified client database."""
         if db_path is None:
-            # Use the unified database path
-            db_path = r"C:\Users\logan\CascadeProjects\client-tracking-bot\discord-wash-bot-unified\client_tracking.db"
+            # Dynamic database path
+            from pathlib import Path
+            project_root = Path(__file__).parent.parent.absolute()
+            db_path = str(project_root / "client_tracking.db")
         
         super().__init__(db_path)
         self.logger = logging.getLogger(__name__)

@@ -22,8 +22,10 @@ from datetime import datetime
 try:
     from webapp_config import DATABASE_PATH, SECRET_KEY, DEBUG, ADMIN_USERNAME
 except ImportError:
-    # Fallback configuration - matches webapp_config.py
-    DATABASE_PATH = r"C:\Users\logan\CascadeProjects\client-tracking-bot\discord-wash-bot-unified\client_tracking.db"
+    # Fallback configuration - dynamic database path
+    from pathlib import Path
+    project_root = Path(__file__).parent.absolute()
+    DATABASE_PATH = str(project_root / "client_tracking.db")
     SECRET_KEY = 'discord-wash-bot-v2.6b-secure-key-2025'
     DEBUG = True
     ADMIN_USERNAME = 'whenthepawn24'

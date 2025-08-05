@@ -34,8 +34,10 @@ class WebAppDatabase(ClientDatabase, TimeDatabase, WebDatabase):
     def __init__(self, db_path: str = None):
         """Initialize the unified web app database."""
         if db_path is None:
-            # Use the unified database path
-            db_path = r"C:\Users\logan\CascadeProjects\client-tracking-bot\discord-wash-bot-unified\client_tracking.db"
+            # Dynamic database path
+            from pathlib import Path
+            project_root = Path(__file__).parent.parent.absolute()
+            db_path = str(project_root / "client_tracking.db")
         
         # Initialize all parent classes with the same database path
         ClientDatabase.__init__(self, db_path)

@@ -6,7 +6,10 @@ Simple script to check Hayven's current time tracking status
 import sqlite3
 
 def check_hayven_status():
-    db_path = "client_tracking.db"
+    # Dynamic database path for root files
+    from pathlib import Path
+    project_root = Path(__file__).parent.absolute()
+    db_path = str(project_root / "client_master.db")
     
     with sqlite3.connect(db_path) as db:
         # Get latest entries for Hayven (Employee ID 5)

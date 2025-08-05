@@ -5,9 +5,11 @@ This file contains web app specific configuration settings.
 """
 
 import os
+from pathlib import Path
 
-# Database Configuration - Use the unified directory database
-DATABASE_PATH = r"C:\Users\logan\CascadeProjects\client-tracking-bot\discord-wash-bot-unified\client_tracking.db"
+# Database Configuration - Dynamic database path
+project_root = Path(__file__).parent.absolute()
+DATABASE_PATH = str(project_root / "client_tracking.db")
 
 # Flask Configuration
 SECRET_KEY = 'discord-wash-bot-v2.6b-secure-key-2025'
